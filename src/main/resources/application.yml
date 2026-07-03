@@ -17,6 +17,9 @@ spring:
     cache: false
     mode: HTML
     encoding: UTF-8
+    check-template-location: false
+    prefix: classpath:/templates/
+    excluded-view-names: index   # 排除 index.html 避免与 SPA 入口冲突
   servlet:
     multipart:
       max-file-size: 10MB

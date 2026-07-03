@@ -1,0 +1,38 @@
+{
+  "name": "vue-refactor",
+  "leadAgentId": "de252900e5a84fdfa37ce85415ade830",
+  "workspacePath": "d:/IDEA/ssm/tech_blog",
+  "createdAt": "2026-07-03T10:15:58.442Z",
+  "options": {
+    "workspacePath": "d:/IDEA/ssm/tech_blog",
+    "isAutoTeam": false
+  },
+  "members": [
+    {
+      "memberId": "team-lead@vue-refactor",
+      "name": "team-lead",
+      "role": "Team Lead - coordinates the team and interacts with the user"
+    },
+    {
+      "memberId": "infra-builder@vue-refactor",
+      "name": "infra-builder",
+      "role": "Build infra: config/API/store"
+    },
+    {
+      "memberId": "components-builder@vue-refactor",
+      "name": "components-builder",
+      "role": "Build common Vue components"
+    },
+    {
+      "memberId": "views-part-1@vue-refactor",
+      "name": "views-part-1",
+      "role": "Build views: Home, Login, etc"
+    },
+    {
+      "memberId": "views-part-2@vue-refactor",
+      "name": "views-part-2",
+      "role": "Build views: Detail, Write, etc"
+    }
+  ],
+  "isAutoTeam": false
+}
