@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('个人中心 - Tech Blog')}">
+</head>
+<body>
+<div id="app">
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="main-container" v-if="currentUser">
+        <el-row :gutter="20">
+            <el-col :span="8">
+                <div class="content-card">
+                    <div style="text-align: center;">
+                        <img :src="getAvatarUrl(currentUser.avatar)"
+                             style="width: 120px; height: 120px; border-radius: 50%; margin-bottom: 15px; border: 4px solid #667eea; object-fit: cover;">
+                        <h2 style="color: #333; margin-bottom: 5px;">{{ currentUser.nickname || currentUser.username }}</h2>
+                        <p style="color: #999;">{{ currentUser.email || '未设置邮箱' }}</p>
+                        <p style="color: #666; margin-top: 10px;">{{ currentUser.bio || '这个人很懒，什么都没写~' }}</p>
+                    </div>
+
+                    <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #eee;">
+                        <div style="display: flex; justify-content: space-around; text-align: center;">
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #667eea;">{{ stats.articleCount || 0 }}</div>
+                                <div style="color: #999; margin-top: 5px;">文章</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #ff6b6b;">{{ stats.likeCount || 0 }}</div>
+                                <div style="color: #999; margin-top: 5px;">获赞</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #ffa502;">{{ stats.collectCount || 0 }}</div>
+                                <div style="color: #999; margin-top: 5px;">收藏</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+
+            <el-col :span="16">
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-edit"></i> 编辑个人资料
+                    </h3>
+
+                    <el-form :model="profileForm" label-width="100px">
+                        <el-form-item label="用户名">
+                            <el-input v-model="currentUser.username" disabled></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="昵称">
+                            <el-input v-model="profileForm.nickname" placeholder="请输入昵称"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="邮箱">
+                            <el-input v-model="profileForm.email" placeholder="请输入邮箱"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="个人简介">
+                            <el-input
+                                type="textarea"
+                                v-model="profileForm.bio"
+                                :rows="4"
+                                placeholder="介绍一下自己吧..."
+                            ></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="头像">
+                            <div style="margin-bottom: 10px; color: #666;">
+                                <img :src="getAvatarUrl(profileForm.avatar)"
+                                     style="width: 100px; height: 100px; border-radius: 50%; border: 3px solid #667eea; object-fit: cover;">
+                            </div>
+                            <el-upload
+                                class="avatar-uploader"
+                                action="/api/user/upload-avatar"
+                                :show-file-list="false"
+                                :on-success="handleAvatarSuccess"
+                                :before-upload="beforeAvatarUpload"
+                            >
+                                <el-button size="small" type="primary">
+                                    <i class="fas fa-upload"></i> 点击上传头像
+                                </el-button>
+                            </el-upload>
+                            <div style="margin-top: 10px; color: #999; font-size: 12px;">
+                                <i class="fas fa-info-circle"></i> 支持 JPG、PNG、GIF、WEBP 格式，大小不超过 10MB<br>
+                                <i class="fas fa-lightbulb"></i> 建议使用正方形图片（如 200x200 像素）以获得最佳效果
+                            </div>
+                        </el-form-item>
+
+                        <el-form-item label="个人网站">
+                            <el-input v-model="profileForm.website" placeholder="请输入个人网站URL"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="GitHub">
+                            <el-input v-model="profileForm.github" placeholder="请输入GitHub地址"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="公司">
+                            <el-input v-model="profileForm.company" placeholder="请输入公司名称"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="位置">
+                            <el-input v-model="profileForm.location" placeholder="请输入所在城市"></el-input>
+                        </el-form-item>
+
+                        <el-form-item label="代表作">
+                            <el-input
+                                type="textarea"
+                                v-model="profileForm.representativeWorks"
+                                :rows="3"
+                                placeholder="介绍一下你的代表作品，例如：《Spring Boot实战》、《微服务架构设计》等..."
+                                maxlength="200"
+                                show-word-limit
+                            ></el-input>
+                            <div style="margin-top: 5px; color: #999; font-size: 12px;">
+                                <i class="fas fa-info-circle"></i> 代表作将显示在作者简介中，让读者更了解你的专业领域
+                            </div>
+                        </el-form-item>
+
+                        <el-form-item>
+                            <el-button type="primary" @click="updateProfile" class="gradient-btn">
+                                保存修改
+                            </el-button>
+                        </el-form-item>
+                    </el-form>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-heart"></i> 我的点赞
+                    </h3>
+                    <div v-if="likedArticles.length === 0" style="text-align: center; padding: 30px; color: #999;">
+                        <i class="fas fa-inbox" style="font-size: 48px;"></i>
+                        <p style="margin-top: 10px;">暂无点赞</p>
+                    </div>
+                    <div v-for="article in likedArticles" :key="article.id"
+                         class="article-item"
+                         @click="window.location.href='/article/' + article.id">
+                        <div class="article-title">{{ article.title }}</div>
+                        <div class="article-meta">
+                            <span><i class="fas fa-eye"></i> {{ article.viewCount }}</span>
+                            <span><i class="fas fa-heart"></i> {{ article.likeCount }}</span>
+                            <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-star"></i> 我的收藏
+                    </h3>
+                    <div v-if="collectedArticles.length === 0" style="text-align: center; padding: 30px; color: #999;">
+                        <i class="fas fa-inbox" style="font-size: 48px;"></i>
+                        <p style="margin-top: 10px;">暂无收藏</p>
+                    </div>
+                    <div v-for="article in collectedArticles" :key="article.id"
+                         class="article-item"
+                         @click="window.location.href='/article/' + article.id">
+                        <div class="article-title">{{ article.title }}</div>
+                        <div class="article-meta">
+                            <span><i class="fas fa-eye"></i> {{ article.viewCount }}</span>
+                            <span><i class="fas fa-heart"></i> {{ article.likeCount }}</span>
+                            <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-file-alt"></i> 我的文章
+                    </h3>
+                    <div style="margin-bottom: 15px;">
+                        <el-button size="small" type="primary" @click="window.location.href='/write'" icon="el-icon-plus">
+                            写新文章
+                        </el-button>
+                    </div>
+                    <div v-if="myArticles.length === 0" style="text-align: center; padding: 30px; color: #999;">
+                        <i class="fas fa-inbox" style="font-size: 48px;"></i>
+                        <p style="margin-top: 10px;">暂无文章，快去创作吧！</p>
+                    </div>
+                    <div v-for="article in myArticles" :key="article.id" class="article-item">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="flex: 1;" @click="window.location.href='/article/' + article.id">
+                                <div class="article-title">{{ article.title }}</div>
+                                <div class="article-meta">
+                                    <span><i class="fas fa-eye"></i> {{ article.viewCount }}</span>
+                                    <span><i class="fas fa-heart"></i> {{ article.likeCount }}</span>
+                                    <span><i class="fas fa-comment"></i> {{ article.commentCount }}</span>
+                                    <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                                    <span :class="['tag', article.status === 1 ? 'published' : 'draft']">
+                                        {{ article.status === 1 ? '已发布' : '草稿' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div style="margin-left: 15px;">
+                                <el-button size="small" type="primary" @click="editArticle(article.id)" icon="el-icon-edit">
+                                    编辑
+                                </el-button>
+                                <el-button size="small" type="danger" @click="confirmDeleteArticle(article.id)" icon="el-icon-delete">
+                                    删除
+                                </el-button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+        </el-row>
+    </div>
+
+    <div v-else style="min-height: calc(100vh - 200px); display: flex; align-items: center; justify-content: center;">
+        <div class="content-card" style="text-align: center; padding: 50px;">
+            <i class="fas fa-lock" style="font-size: 64px; color: #999;"></i>
+            <p style="margin-top: 20px; color: #666;">请先登录后查看个人中心</p>
+            <el-button type="primary" @click="window.location.href='/login'" class="gradient-btn" style="margin-top: 20px;">
+                去登录
+            </el-button>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        currentUser: null,
+        profileForm: {
+            nickname: '',
+            email: '',
+            bio: '',
+            avatar: '',
+            website: '',
+            github: '',
+            company: '',
+            location: '',
+            representativeWorks: ''
+        },
+        stats: {
+            articleCount: 0,
+            likeCount: 0,
+            collectCount: 0
+        },
+        likedArticles: [],
+        collectedArticles: [],
+        myArticles: []
+    },
+    mounted() {
+        this.loadCurrentUser();
+    },
+    methods: {
+        loadCurrentUser() {
+            axios.get('/api/user/current')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.currentUser = res.data.data;
+                        this.profileForm = {
+                            nickname: this.currentUser.nickname || '',
+                            email: this.currentUser.email || '',
+                            bio: this.currentUser.bio || '',
+                            avatar: this.currentUser.avatar || '',
+                            website: this.currentUser.website || '',
+                            github: this.currentUser.github || '',
+                            company: this.currentUser.company || '',
+                            location: this.currentUser.location || '',
+                            representativeWorks: this.currentUser.representativeWorks || ''
+                        };
+
+                        document.getElementById('loginLink').style.display = 'none';
+                        document.getElementById('registerLink').style.display = 'none';
+                        document.getElementById('profileLink').style.display = 'inline';
+                        document.getElementById('writeLink').style.display = 'inline';
+                        document.getElementById('logoutBtn').style.display = 'inline';
+
+                        this.loadStats();
+                        this.loadLikedArticles();
+                        this.loadCollectedArticles();
+                        this.loadMyArticles();
+                    } else {
+                        window.location.href = '/login';
+                    }
+                });
+        },
+        loadStats() {
+            this.stats = {
+                articleCount: 0,
+                likeCount: 0,
+                collectCount: 0
+            };
+        },
+        loadLikedArticles() {
+            axios.get('/api/article/liked')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.likedArticles = res.data.data;
+                        this.stats.likeCount = this.likedArticles.length;
+                    }
+                })
+                .catch(() => {
+                    this.$message.error('加载点赞列表失败');
+                });
+        },
+        loadCollectedArticles() {
+            axios.get('/api/article/collected')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.collectedArticles = res.data.data;
+                        this.stats.collectCount = this.collectedArticles.length;
+                    }
+                })
+                .catch(() => {
+                    this.$message.error('加载收藏列表失败');
+                });
+        },
+        loadMyArticles() {
+            axios.get('/api/article/list?page=1&pageSize=100')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        const allArticles = res.data.data.list || [];
+                        this.myArticles = allArticles.filter(article =>
+                            article.author && article.author.id === this.currentUser.id
+                        );
+                        this.stats.articleCount = this.myArticles.length;
+                    }
+                })
+                .catch(() => {
+                    this.$message.error('加载文章列表失败');
+                });
+        },
+        handleAvatarSuccess(response) {
+            if (response.code === 200) {
+                this.profileForm.avatar = response.data;
+                this.currentUser.avatar = response.data;
+                this.$message.success('头像上传成功，请点击"保存修改"按钮保存');
+            } else {
+                this.$message.error(response.message || '上传失败');
+            }
+        },
+        beforeAvatarUpload(file) {
+            const isImage = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/gif';
+            const isLt10M = file.size / 1024 / 1024 < 10;
+
+            if (!isImage) {
+                this.$message.error('只能上传 JPG/PNG/GIF 格式的图片!');
+            }
+            if (!isLt10M) {
+                this.$message.error('图片大小不能超过 10MB!');
+            }
+            return isImage && isLt10M;
+        },
+        updateProfile() {
+            const params = new URLSearchParams();
+            if (this.profileForm.nickname) params.append('nickname', this.profileForm.nickname);
+            if (this.profileForm.email) params.append('email', this.profileForm.email);
+            if (this.profileForm.bio) params.append('bio', this.profileForm.bio);
+            if (this.profileForm.avatar) params.append('avatar', this.profileForm.avatar);
+            if (this.profileForm.website) params.append('website', this.profileForm.website);
+            if (this.profileForm.github) params.append('github', this.profileForm.github);
+            if (this.profileForm.company) params.append('company', this.profileForm.company);
+            if (this.profileForm.location) params.append('location', this.profileForm.location);
+            if (this.profileForm.representativeWorks) params.append('representativeWorks', this.profileForm.representativeWorks);
+
+            axios.put('/api/user/profile', params)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('更新成功');
+                        this.loadCurrentUser();
+                    } else {
+                        this.$message.error(res.data.message);
+                    }
+                })
+                .catch(err => {
+                    console.error('更新失败:', err);
+                    this.$message.error('更新失败，请稍后重试');
+                });
+        },
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('zh-CN');
+        },
+        getAvatarUrl(avatar) {
+            if (avatar && avatar.trim() !== '') {
+                if (avatar.startsWith('http://') || avatar.startsWith('https://')) {
+                    return avatar;
+                }
+                return avatar;
+            }
+            return '/images/default-avatar.png';
+        },
+        editArticle(articleId) {
+            window.location.href = '/write?edit=' + articleId;
+        },
+        confirmDeleteArticle(articleId) {
+            this.$confirm('确定要删除这篇文章吗？删除后无法恢复！', '警告', {
+                confirmButtonText: '确定删除',
+                cancelButtonText: '取消',
+                type: 'warning'
+            }).then(() => {
+                this.deleteArticle(articleId);
+            }).catch(() => {});
+        },
+        deleteArticle(articleId) {
+            axios.delete('/api/article/' + articleId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('文章已删除');
+                        this.loadMyArticles();
+                    } else {
+                        this.$message.error(res.data.message || '删除失败');
+                    }
+                })
+                .catch(err => {
+                    console.error('删除失败:', err);
+                    this.$message.error('删除失败，请稍后重试');
+                });
+        },
+        logout() {
+            axios.get('/api/user/logout')
+                .then(() => {
+                    window.location.href = '/login';
+                });
+        }
+    }
+});
+</script>
+<style>
+    .article-item {
+        cursor: pointer;
+        padding: 10px;
+        border-bottom: 1px solid #eee;
+    }
+
+    .article-item:hover {
+        background: linear-gradient(90deg, rgba(102, 126, 234, 0.05), rgba(118, 75, 162, 0.05));
+        border-radius: 10px;
+        padding-left: 15px;
+    }
+
+    .tag.published {
+        background: linear-gradient(45deg, #52c41a, #73d13d);
+    }
+
+    .tag.draft {
+        background: linear-gradient(45deg, #faad14, #ffc53d);
+    }
+</style>
+
+</body>
+</html>

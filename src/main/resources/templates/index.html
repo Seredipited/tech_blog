@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('Tech Blog - 首页')}">
+</head>
+<body>
+<div id="app">
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="main-container">
+        <el-row :gutter="20">
+            <el-col :span="18">
+                <div class="content-card">
+                    <div style="margin-bottom: 20px;">
+                        <el-tag
+                            v-for="cat in categories"
+                            :key="cat.id"
+                            :type="currentCategory === cat.id ? '' : 'info'"
+                            @click="selectCategory(cat.id)"
+                            style="margin-right: 10px; cursor: pointer;"
+                        >
+                            {{ cat.name }}
+                        </el-tag>
+                        <el-tag
+                            :type="currentCategory === null ? '' : 'info'"
+                            @click="selectCategory(null)"
+                            style="cursor: pointer;"
+                        >
+                            全部
+                        </el-tag>
+                    </div>
+
+                    <div v-if="articles.length === 0" style="text-align: center; padding: 50px; color: #999;">
+                        <i class="fas fa-inbox" style="font-size: 48px;"></i>
+                        <p style="margin-top: 20px;">暂无文章</p>
+                    </div>
+
+                    <div v-for="article in articles" :key="article.id" class="article-item" @click="goToArticle(article.id)">
+                        <div class="article-title">{{ article.title }}</div>
+                        <div style="color: #666; margin: 10px 0; line-height: 1.6;">{{ article.summary }}</div>
+                        <div class="article-meta">
+                            <span><i class="fas fa-user"></i> {{ article.author?.nickname || article.author?.username }}</span>
+                            <span><i class="fas fa-eye"></i> {{ article.viewCount }}</span>
+                            <span><i class="fas fa-heart"></i> {{ article.likeCount }}</span>
+                            <span><i class="fas fa-comment"></i> {{ article.commentCount }}</span>
+                            <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                            <span class="tag" v-if="article.category">{{ article.category.name }}</span>
+                        </div>
+                    </div>
+
+                    <el-pagination
+                        v-if="total > 0"
+                        @current-change="handlePageChange"
+                        :current-page="currentPage"
+                        :page-size="pageSize"
+                        :total="total"
+                        layout="prev, pager, next"
+                        style="margin-top: 20px; text-align: center;"
+                    >
+                    </el-pagination>
+                </div>
+            </el-col>
+
+            <el-col :span="6">
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-fire" style="color: #ff6b6b;"></i> 热门文章（综合排序）
+                    </h3>
+                    <div v-for="(article, index) in hotArticles" :key="article.id"
+                         style="padding: 15px 0; border-bottom: 1px solid #eee; cursor: pointer;"
+                         @click="goToArticle(article.id)">
+                        <div style="font-weight: bold; margin-bottom: 5px; color: #333;">
+                            <span :style="{color: index < 3 ? '#ff6b6b' : '#999', marginRight: '10px'}">#{{ index + 1 }}</span>
+                            {{ article.title }}
+                        </div>
+                        <div style="color: #999; font-size: 12px;">
+                            <i class="fas fa-eye"></i> {{ article.viewCount }} 阅读
+                            | <i class="fas fa-heart"></i> {{ article.likeCount }} 点赞
+                            | <i class="fas fa-star"></i> {{ article.collectCount }} 收藏
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-calendar-alt" style="color: #667eea;"></i> 最新活动
+                    </h3>
+                    <div v-if="activities.length === 0" style="text-align: center; color: #999; padding: 20px;">
+                        暂无活动
+                    </div>
+                    <div v-for="activity in activities" :key="activity.id"
+                         style="padding: 15px 0; border-bottom: 1px solid #eee; cursor: pointer;"
+                         @click="goToActivity(activity.id)">
+                        <div style="font-weight: bold; margin-bottom: 5px; color: #333;">{{ activity.title }}</div>
+                        <div style="color: #999; font-size: 12px;">
+                            <i class="fas fa-users"></i> {{ activity.currentParticipants }}人参与
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+        </el-row>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        articles: [],
+        hotArticles: [],
+        activities: [],
+        categories: [],
+        currentPage: 1,
+        pageSize: 10,
+        total: 0,
+        currentCategory: null,
+        currentUser: null
+    },
+    mounted() {
+        this.loadCurrentUser();
+        this.loadCategories();
+        this.loadArticles();
+        this.loadHotArticles();
+        this.loadActivities();
+    },
+    methods: {
+        loadCurrentUser() {
+            axios.get('/api/user/current')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.currentUser = res.data.data;
+                        document.getElementById('loginLink').style.display = 'none';
+                        document.getElementById('registerLink').style.display = 'none';
+                        document.getElementById('profileLink').style.display = 'inline';
+                        document.getElementById('writeLink').style.display = 'inline';
+                        document.getElementById('logoutBtn').style.display = 'inline';
+                    }
+                });
+        },
+        loadCategories() {
+            axios.get('/api/category/list')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.categories = res.data.data;
+                    }
+                });
+        },
+        loadArticles() {
+            const params = {
+                page: this.currentPage,
+                pageSize: this.pageSize
+            };
+            if (this.currentCategory !== null) {
+                params.categoryId = this.currentCategory;
+            }
+
+            axios.get('/api/article/list', { params })
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.articles = res.data.data.list;
+                        this.total = res.data.data.total;
+                    }
+                });
+        },
+        loadHotArticles() {
+            axios.get('/api/article/hot?limit=5')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.hotArticles = res.data.data;
+                    }
+                });
+        },
+        loadActivities() {
+            axios.get('/api/activity/list?status=1&page=1&pageSize=3')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.activities = res.data.data.list;
+                    }
+                });
+        },
+        selectCategory(categoryId) {
+            this.currentCategory = categoryId;
+            this.currentPage = 1;
+            this.loadArticles();
+        },
+        handlePageChange(page) {
+            this.currentPage = page;
+            this.loadArticles();
+        },
+        goToArticle(id) {
+            window.location.href = '/article/' + id;
+        },
+        goToActivity(id) {
+            window.location.href = '/activity/' + id;
+        },
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('zh-CN');
+        },
+        getAvatarUrl(avatar) {
+            if (avatar && avatar.trim() !== '') {
+                return avatar;
+            }
+            return '/images/default-avatar.png';
+        },
+        logout() {
+            axios.get('/api/user/logout')
+                .then(() => {
+                    window.location.href = '/';
+                });
+        }
+    }
+});
+</script>
+</body>
+</html>

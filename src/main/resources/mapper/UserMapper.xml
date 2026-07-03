@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+        <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.blog.mapper.UserMapper">
+
+    <resultMap id="UserResultMap" type="com.example.blog.entity.User">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="password" column="password"/>
+        <result property="email" column="email"/>
+        <result property="avatar" column="avatar"/>
+        <result property="nickname" column="nickname"/>
+        <result property="bio" column="bio"/>
+        <result property="website" column="website"/>
+        <result property="github" column="github"/>
+        <result property="company" column="company"/>
+        <result property="location" column="location"/>
+        <result property="representativeWorks" column="representative_works"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <select id="findById" resultMap="UserResultMap">
+        SELECT * FROM user WHERE id = #{id}
+    </select>
+
+    <select id="findByUsername" resultMap="UserResultMap">
+        SELECT * FROM user WHERE username = #{username}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user (username, password, email, avatar, nickname, bio)
+        VALUES (#{username}, #{password}, #{email}, #{avatar}, #{nickname}, #{bio})
+    </insert>
+
+    <update id="update">
+        UPDATE user
+        <set>
+            <if test="email != null">email = #{email},</if>
+            <if test="avatar != null and avatar != ''">avatar = #{avatar},</if>
+            <if test="nickname != null and nickname != ''">nickname = #{nickname},</if>
+            <if test="bio != null">bio = #{bio},</if>
+            <if test="website != null">website = #{website},</if>
+            <if test="github != null">github = #{github},</if>
+            <if test="company != null">company = #{company},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="representativeWorks != null">representative_works = #{representativeWorks},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

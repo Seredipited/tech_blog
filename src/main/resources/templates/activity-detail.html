@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('活动详情 - Tech Blog')}">
+</head>
+<body>
+<div id="app">
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="main-container" v-if="activity">
+        <el-row :gutter="20">
+            <el-col :span="18">
+                <div class="content-card">
+                    <h1 style="font-size: 32px; margin-bottom: 20px; color: #333;">{{ activity.title }}</h1>
+
+                    <div class="article-meta" style="margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid #eee;">
+                        <span><i class="fas fa-user"></i> {{ activity.organizer?.nickname || activity.organizer?.username }}</span>
+                        <span><i class="fas fa-eye"></i> {{ activity.viewCount }} 阅读</span>
+                        <span><i class="fas fa-heart"></i> {{ activity.likeCount }} 点赞</span>
+                        <span><i class="fas fa-users"></i> {{ activity.currentParticipants }} 人已报名</span>
+                        <span><i class="fas fa-clock"></i> {{ formatDate(activity.startTime) }}</span>
+                    </div>
+
+                    <div style="background: linear-gradient(135deg, #667eea15, #764ba215); padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                        <div style="display: flex; justify-content: space-around; text-align: center;">
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #667eea;">{{ activity.viewCount }}</div>
+                                <div style="color: #999; margin-top: 5px;">阅读</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #ff6b6b;">{{ activity.likeCount }}</div>
+                                <div style="color: #999; margin-top: 5px;">点赞</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #ffa502;">{{ activity.collectCount }}</div>
+                                <div style="color: #999; margin-top: 5px;">收藏</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 24px; font-weight: bold; color: #2ed573;">{{ activity.currentParticipants }}</div>
+                                <div style="color: #999; margin-top: 5px;">报名</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="line-height: 1.8; font-size: 16px; color: #333;" v-html="activity.content"></div>
+
+                    <div style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #eee;">
+                        <el-button
+                            :type="activity.isRegistered ? 'success' : 'primary'"
+                            @click="toggleRegister"
+                            class="gradient-btn"
+                            size="large"
+                        >
+                            {{ activity.isRegistered ? '已报名' : '立即报名' }}
+                        </el-button>
+
+                        <el-button
+                            :type="activity.isLiked ? 'danger' : 'default'"
+                            @click="toggleLike"
+                            icon="el-icon-thumb"
+                        >
+                            {{ activity.isLiked ? '已点赞' : '点赞' }} ({{ activity.likeCount }})
+                        </el-button>
+
+                        <el-button
+                            :type="activity.isCollected ? 'warning' : 'default'"
+                            @click="toggleCollect"
+                            icon="el-icon-star-on"
+                        >
+                            {{ activity.isCollected ? '已收藏' : '收藏' }} ({{ activity.collectCount }})
+                        </el-button>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-comments"></i> 评论 ({{ comments.length }})
+                    </h3>
+
+                    <div v-if="currentUser" style="margin-bottom: 30px;">
+                        <el-input
+                            type="textarea"
+                            v-model="newComment"
+                            :rows="3"
+                            placeholder="写下你的评论..."
+                        ></el-input>
+                        <el-button type="primary" @click="submitComment" class="gradient-btn" style="margin-top: 10px;">
+                            发表评论
+                        </el-button>
+                    </div>
+                    <div v-else style="text-align: center; padding: 20px; color: #999;">
+                        <el-button type="primary" @click="window.location.href='/login'" class="gradient-btn">
+                            登录后评论
+                        </el-button>
+                    </div>
+
+                    <div v-for="comment in comments" :key="comment.id" style="padding: 20px 0; border-bottom: 1px solid #eee;">
+                        <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                            <img :src="comment.user?.avatar || '/images/default-avatar.png'" class="avatar-circle" style="margin-right: 10px;">
+                            <div>
+                                <div style="font-weight: bold; color: #333;">{{ comment.user?.nickname || comment.user?.username }}</div>
+                                <div style="color: #999; font-size: 12px;">{{ formatDate(comment.createTime) }}</div>
+                            </div>
+                        </div>
+                        <div style="color: #666; margin-bottom: 10px; line-height: 1.6;">{{ comment.content }}</div>
+                        <div>
+                            <el-button type="text" size="small" @click="likeComment(comment)">
+                                <i class="fas fa-heart" :style="{color: comment.isLiked ? '#ff6b6b' : '#999'}"></i> {{ comment.likeCount }}
+                            </el-button>
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+
+            <el-col :span="6">
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-info-circle"></i> 活动信息
+                    </h3>
+                    <div style="padding: 10px 0;">
+                        <div style="padding: 15px 0; border-bottom: 1px solid #eee;">
+                            <div style="color: #999; margin-bottom: 5px;"><i class="fas fa-calendar"></i> 开始时间</div>
+                            <div style="font-weight: bold; color: #333;">{{ formatDateTime(activity.startTime) }}</div>
+                        </div>
+                        <div style="padding: 15px 0; border-bottom: 1px solid #eee;">
+                            <div style="color: #999; margin-bottom: 5px;"><i class="fas fa-calendar-check"></i> 结束时间</div>
+                            <div style="font-weight: bold; color: #333;">{{ formatDateTime(activity.endTime) }}</div>
+                        </div>
+                        <div style="padding: 15px 0; border-bottom: 1px solid #eee;">
+                            <div style="color: #999; margin-bottom: 5px;"><i class="fas fa-map-marker-alt"></i> 活动地点</div>
+                            <div style="font-weight: bold; color: #333;">{{ activity.location || '待定' }}</div>
+                        </div>
+                        <div style="padding: 15px 0;">
+                            <div style="color: #999; margin-bottom: 5px;"><i class="fas fa-user-friends"></i> 参与人数</div>
+                            <div style="font-weight: bold; color: #333;">
+                                {{ activity.currentParticipants }} / {{ activity.maxParticipants || '无限制' }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-user-tie"></i> 组织者
+                    </h3>
+                    <div style="text-align: center;">
+                        <img :src="activity.organizer?.avatar || '/images/default-avatar.png'"
+                             style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px;">
+                        <div style="font-weight: bold; font-size: 18px; color: #333;">
+                            {{ activity.organizer?.nickname || activity.organizer?.username }}
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+        </el-row>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        activity: null,
+        comments: [],
+        currentUser: null,
+        newComment: '',
+        activityId: null
+    },
+    mounted() {
+        this.activityId = window.location.pathname.split('/').pop();
+        this.loadCurrentUser();
+        this.loadActivity();
+        this.loadComments();
+    },
+    methods: {
+        loadCurrentUser() {
+            axios.get('/api/user/current')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.currentUser = res.data.data;
+                        document.getElementById('loginLink').style.display = 'none';
+                        document.getElementById('registerLink').style.display = 'none';
+                        document.getElementById('profileLink').style.display = 'inline';
+                        document.getElementById('logoutBtn').style.display = 'inline';
+                    }
+                });
+        },
+        loadActivity() {
+            axios.get('/api/activity/' + this.activityId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.activity = res.data.data;
+                    }
+                });
+        },
+        loadComments() {
+            axios.get('/api/comment/activity/' + this.activityId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.comments = res.data.data;
+                    }
+                });
+        },
+        toggleRegister() {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (this.activity.isRegistered) {
+                axios.delete('/api/activity/' + this.activityId + '/register')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isRegistered = false;
+                            this.activity.currentParticipants--;
+                            this.$message.success('已取消报名');
+                        }
+                    });
+            } else {
+                axios.post('/api/activity/' + this.activityId + '/register')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isRegistered = true;
+                            this.activity.currentParticipants++;
+                            this.$message.success('报名成功');
+                        }
+                    });
+            }
+        },
+        toggleLike() {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (this.activity.isLiked) {
+                axios.delete('/api/activity/' + this.activityId + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isLiked = false;
+                            this.activity.likeCount--;
+                            this.$message.success('取消点赞');
+                        }
+                    });
+            } else {
+                axios.post('/api/activity/' + this.activityId + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isLiked = true;
+                            this.activity.likeCount++;
+                            this.$message.success('点赞成功');
+                        }
+                    });
+            }
+        },
+        toggleCollect() {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (this.activity.isCollected) {
+                axios.delete('/api/activity/' + this.activityId + '/collect')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isCollected = false;
+                            this.activity.collectCount--;
+                            this.$message.success('取消收藏');
+                        }
+                    });
+            } else {
+                axios.post('/api/activity/' + this.activityId + '/collect')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.activity.isCollected = true;
+                            this.activity.collectCount++;
+                            this.$message.success('收藏成功');
+                        }
+                    });
+            }
+        },
+        submitComment() {
+            if (!this.newComment.trim()) {
+                this.$message.warning('请输入评论内容');
+                return;
+            }
+
+            const comment = {
+                content: this.newComment,
+                activityId: this.activityId
+            };
+
+            axios.post('/api/comment/create', comment)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('评论成功');
+                        this.newComment = '';
+                        this.loadComments();
+                    }
+                });
+        },
+        likeComment(comment) {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (comment.isLiked) {
+                axios.delete('/api/comment/' + comment.id + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            comment.isLiked = false;
+                            comment.likeCount--;
+                        }
+                    });
+            } else {
+                axios.post('/api/comment/' + comment.id + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            comment.isLiked = true;
+                            comment.likeCount++;
+                        }
+                    });
+            }
+        },
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('zh-CN');
+        },
+        formatDateTime(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN');
+        },
+        logout() {
+            axios.get('/api/user/logout')
+                .then(() => {
+                    window.location.href = '/';
+                });
+        }
+    }
+});
+</script>
+</body>
+</html>

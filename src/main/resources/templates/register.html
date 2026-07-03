@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('注册 - Tech Blog')}">
+</head>
+<body>
+<div id="app">
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div style="min-height: calc(100vh - 200px); display: flex; align-items: center; justify-content: center; padding: 50px 20px;">
+        <div class="content-card" style="max-width: 450px; width: 100%;">
+            <h2 style="text-align: center; margin-bottom: 30px; color: #333;">
+                <i class="fas fa-user-plus"></i> 用户注册
+            </h2>
+
+            <el-form :model="form" :rules="rules" ref="registerForm" label-width="80px">
+                <el-form-item label="用户名" prop="username">
+                    <el-input v-model="form.username" placeholder="请输入用户名" prefix-icon="el-icon-user"></el-input>
+                </el-form-item>
+
+                <el-form-item label="昵称" prop="nickname">
+                    <el-input v-model="form.nickname" placeholder="请输入昵称" prefix-icon="el-icon-star-on"></el-input>
+                </el-form-item>
+
+                <el-form-item label="邮箱" prop="email">
+                    <el-input v-model="form.email" placeholder="请输入邮箱" prefix-icon="el-icon-message"></el-input>
+                </el-form-item>
+
+                <el-form-item label="密码" prop="password">
+                    <el-input v-model="form.password" type="password" placeholder="请输入密码" prefix-icon="el-icon-lock"></el-input>
+                </el-form-item>
+
+                <el-form-item label="确认密码" prop="confirmPassword">
+                    <el-input v-model="form.confirmPassword" type="password" placeholder="请再次输入密码" prefix-icon="el-icon-lock"></el-input>
+                </el-form-item>
+
+                <el-form-item>
+                    <el-button type="primary" @click="handleRegister" class="gradient-btn" style="width: 100%;">
+                        注册
+                    </el-button>
+                </el-form-item>
+
+                <div style="text-align: center; color: #666;">
+                    已有账号？<a href="/login" style="color: #667eea;">立即登录</a>
+                </div>
+            </el-form>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        form: {
+            username: '',
+            nickname: '',
+            email: '',
+            password: '',
+            confirmPassword: ''
+        },
+        rules: {
+            username: [
+                { required: true, message: '请输入用户名', trigger: 'blur' },
+                { min: 3, max: 20, message: '用户名长度3-20位', trigger: 'blur' }
+            ],
+            nickname: [
+                { required: true, message: '请输入昵称', trigger: 'blur' }
+            ],
+            email: [
+                { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
+            ],
+            password: [
+                { required: true, message: '请输入密码', trigger: 'blur' },
+                { min: 6, message: '密码长度至少6位', trigger: 'blur' }
+            ],
+            confirmPassword: [
+                { required: true, message: '请再次输入密码', trigger: 'blur' }
+            ]
+        }
+    },
+    created() {
+        this.rules.confirmPassword[1] = {
+            validator: (rule, value, callback) => {
+                if (value !== this.form.password) {
+                    callback(new Error('两次输入的密码不一致'));
+                } else {
+                    callback();
+                }
+            },
+            trigger: 'blur'
+        };
+    },
+
+    methods: {
+        handleRegister() {
+            this.$refs.registerForm.validate((valid) => {
+                if (valid) {
+                    const params = new URLSearchParams();
+                    params.append('username', this.form.username);
+                    params.append('password', this.form.password);
+                    params.append('email', this.form.email);
+                    params.append('nickname', this.form.nickname);
+
+                    axios.post('/api/user/register', params)
+                        .then(res => {
+                            if (res.data.code === 200) {
+                                this.$message.success('注册成功！即将跳转到登录页面');
+                                setTimeout(() => {
+                                    window.location.href = '/login';
+                                }, 1500);
+                            } else {
+                                this.$message.error(res.data.message);
+                            }
+                        })
+                        .catch(() => {
+                            this.$message.error('注册失败，请稍后重试');
+                        });
+                }
+            });
+        }
+    }
+});
+</script>
+</body>
+</html>

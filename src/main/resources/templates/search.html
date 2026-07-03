@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"> <head th:replace="~{fragments/header :: head('搜索 - Tech Blog')}"> </head> <body> <div id="app"> <div th:replace="~{fragments/header :: navbar}"></div>
+    <div class="main-container">
+        <div class="content-card">
+            <el-input
+                    v-model="keyword"
+                    placeholder="搜索文章..."
+                    prefix-icon="el-icon-search"
+                    size="large"
+                    @keyup.enter.native="handleSearch"
+                    style="margin-bottom: 20px;"
+            >
+                <el-button slot="append" icon="el-icon-search" @click="handleSearch">搜索</el-button>
+            </el-input>
+
+            <div v-if="searched">
+                <div style="color: #666; margin-bottom: 20px;">
+                    找到 {{ total }} 篇关于 "{{ keyword }}" 的文章
+                </div>
+
+                <div v-for="article in articles" :key="article.id" class="article-item" @click="goToArticle(article.id)">
+                    <div class="article-title">{{ article.title }}</div>
+                    <div style="color: #666; margin: 10px 0;">{{ article.summary }}</div>
+                    <div class="article-meta">
+                        <span><i class="fas fa-user"></i> {{ article.author?.nickname }}</span>
+                        <span><i class="fas fa-eye"></i> {{ article.viewCount }}</span>
+                        <span><i class="fas fa-heart"></i> {{ article.likeCount }}</span>
+                        <span><i class="fas fa-comment"></i> {{ article.commentCount }}</span>
+                        <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                        <span class="tag" v-if="article.category">{{ article.category.name }}</span>
+                    </div>
+                </div>
+
+                <el-pagination
+                        @current-change="handlePageChange"
+                        :current-page="currentPage"
+                        :page-size="pageSize"
+                        :total="total"
+                        layout="prev, pager, next"
+                        style="margin-top: 20px; text-align: center;"
+                >
+                </el-pagination>
+            </div>
+
+            <div v-else style="text-align: center; padding: 50px; color: #999;">
+                <i class="fas fa-search" style="font-size: 48px; margin-bottom: 20px;"></i>
+                <div>输入关键词开始搜索</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+<script> new Vue({ el: '#app', data: { keyword: '', articles: [], currentPage: 1, pageSize: 10, total: 0, searched: false }, mounted() { const urlParams = new URLSearchParams(window.location.search); this.keyword = urlParams.get('q') || ''; if (this.keyword) { this.handleSearch(); } }, methods: { handleSearch() { if (!this.keyword.trim()) { this.$message.warning('请输入搜索关键词'); return; } this.currentPage = 1; this.searched = true; this.loadArticles(); }, loadArticles() { axios.get('/api/article/list', { params: { keyword: this.keyword, page: this.currentPage, pageSize: this.pageSize } }) .then(res => { if (res.data.code === 200) { this.articles = res.data.data.list; this.total = res.data.data.total; } }); }, handlePageChange(page) { this.currentPage = page; this.loadArticles(); }, goToArticle(id) { window.location.href = '/article/' + id; }, formatDate(dateStr) { if (!dateStr) return ''; const date = new Date(dateStr); return date.toLocaleDateString('zh-CN'); }, logout() { axios.get('/api/user/logout') .then(() => { window.location.reload(); }); } } }); </script>
+</body> </html>

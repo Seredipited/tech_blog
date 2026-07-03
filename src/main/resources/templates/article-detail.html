@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/header :: head('文章详情 - Tech Blog')}">
+</head>
+<body>
+<div id="app">
+    <div th:replace="~{fragments/header :: navbar}"></div>
+
+    <div class="main-container" v-if="article">
+        <el-row :gutter="20">
+            <el-col :span="18">
+                <div class="content-card">
+                    <h1 style="font-size: 32px; margin-bottom: 20px; color: #333;">{{ article.title }}</h1>
+
+                    <div class="article-meta" style="margin-bottom: 30px; padding-bottom: 20px; border-bottom: 2px solid #eee;">
+                        <span><i class="fas fa-user"></i> {{ article.author?.nickname || article.author?.username }}</span>
+                        <span><i class="fas fa-eye"></i> {{ article.viewCount }} 阅读</span>
+                        <span><i class="fas fa-heart"></i> {{ article.likeCount }} 点赞</span>
+                        <span><i class="fas fa-comment"></i> {{ article.commentCount }} 评论</span>
+                        <span><i class="fas fa-clock"></i> {{ formatDate(article.createTime) }}</span>
+                        <span class="tag" v-if="article.category">{{ article.category.name }}</span>
+                    </div>
+
+                    <div style="line-height: 1.8; font-size: 16px; color: #333;" v-html="article.content"></div>
+
+                    <div style="margin-top: 40px; padding-top: 20px; border-top: 2px solid #eee;">
+                        <el-button
+                            :type="article.isLiked ? 'danger' : 'default'"
+                            @click="toggleLike"
+                            icon="el-icon-thumb"
+                        >
+                            {{ article.isLiked ? '已点赞' : '点赞' }} ({{ article.likeCount }})
+                        </el-button>
+
+                        <el-button
+                            :type="article.isCollected ? 'warning' : 'default'"
+                            @click="toggleCollect"
+                            icon="el-icon-star-on"
+                        >
+                            {{ article.isCollected ? '已收藏' : '收藏' }} ({{ article.collectCount }})
+                        </el-button>
+
+                        <el-button
+                            v-if="isAuthor"
+                            type="primary"
+                            @click="editArticle"
+                            icon="el-icon-edit"
+                        >
+                            编辑文章
+                        </el-button>
+
+                        <el-button
+                            v-if="isAuthor"
+                            type="danger"
+                            @click="confirmDelete"
+                            icon="el-icon-delete"
+                        >
+                            删除文章
+                        </el-button>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-comments"></i> 评论 ({{ comments.length }})
+                    </h3>
+
+                    <div v-if="currentUser" style="margin-bottom: 30px;">
+                        <el-input
+                            type="textarea"
+                            v-model="newComment"
+                            :rows="3"
+                            placeholder="写下你的评论..."
+                        ></el-input>
+                        <el-button type="primary" @click="submitComment" class="gradient-btn" style="margin-top: 10px;">
+                            发表评论
+                        </el-button>
+                    </div>
+                    <div v-else style="text-align: center; padding: 20px; color: #999;">
+                        <el-button type="primary" @click="window.location.href='/login'" class="gradient-btn">
+                            登录后评论
+                        </el-button>
+                    </div>
+
+                    <div v-for="comment in comments" :key="comment.id" class="comment-item">
+                        <div class="comment-header">
+                            <img :src="getAvatarUrl(comment.user?.avatar)" class="avatar-circle">
+                            <div class="comment-user-info">
+                                <div class="comment-username">{{ comment.user?.nickname || comment.user?.username }}</div>
+                                <div class="comment-time">{{ formatDate(comment.createTime) }}</div>
+                            </div>
+                        </div>
+                        <div class="comment-content">{{ comment.content }}</div>
+                        <div class="comment-actions">
+                            <el-button type="text" size="small" @click="replyComment(comment)">
+                                <i class="fas fa-reply"></i> 回复
+                            </el-button>
+                            <el-button type="text" size="small" @click="likeComment(comment)">
+                                <i class="fas fa-heart" :style="{color: comment.isLiked ? '#ff6b6b' : '#999'}"></i> {{ comment.likeCount }}
+                            </el-button>
+                        </div>
+
+                        <div v-if="showReplyInput === comment.id" style="margin-top: 10px;">
+                            <el-input
+                                v-model="replyContent"
+                                :rows="2"
+                                type="textarea"
+                                :placeholder="'回复 ' + (comment.user?.nickname || comment.user?.username)"
+                            ></el-input>
+                            <el-button type="primary" size="small" @click="submitReply(comment.id)" class="gradient-btn" style="margin-top: 10px;">
+                                提交回复
+                            </el-button>
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+
+            <el-col :span="6">
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-user-circle"></i> 作者简介
+                    </h3>
+                    <div style="text-align: center;">
+                        <img :src="getAvatarUrl(article.author?.avatar)"
+                             style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 3px solid #667eea; object-fit: cover;">
+                        <div style="font-weight: bold; font-size: 18px; color: #333;">
+                            {{ article.author?.nickname || article.author?.username }}
+                        </div>
+                        <div style="color: #666; margin: 10px 0; line-height: 1.6;">{{ article.author?.bio || '作者很懒，什么也没有~' }}</div>
+
+                        <div v-if="article.author?.representativeWorks" style="margin-top: 10px; padding: 10px; background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1)); border-radius: 8px; text-align: left; border-left: 3px solid #667eea;">
+                            <div style="font-weight: bold; color: #667eea; margin-bottom: 5px; font-size: 13px;">
+                                <i class="fas fa-trophy"></i> 代表作
+                            </div>
+                            <div style="color: #555; font-size: 13px; line-height: 1.6;">
+                                {{ article.author.representativeWorks }}
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+                            <div v-if="article.author?.company" style="color: #666; font-size: 14px; margin: 5px 0;">
+                                <i class="fas fa-building"></i> {{ article.author.company }}
+                            </div>
+                            <div v-if="article.author?.location" style="color: #666; font-size: 14px; margin: 5px 0;">
+                                <i class="fas fa-map-marker-alt"></i> {{ article.author.location }}
+                            </div>
+                            <div v-if="article.author?.website" style="color: #666; font-size: 14px; margin: 5px 0;">
+                                <i class="fas fa-link"></i>
+                                <a :href="article.author.website" target="_blank" style="color: #667eea; text-decoration: none;">个人网站</a>
+                            </div>
+                            <div v-if="article.author?.github" style="color: #666; font-size: 14px; margin: 5px 0;">
+                                <i class="fab fa-github"></i>
+                                <a :href="article.author.github" target="_blank" style="color: #667eea; text-decoration: none;">GitHub</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="content-card">
+                    <h3 style="margin-bottom: 20px; color: #333;">
+                        <i class="fas fa-chart-bar"></i> 文章数据
+                    </h3>
+                    <div style="padding: 10px 0;">
+                        <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee;">
+                            <span><i class="fas fa-eye"></i> 浏览量</span>
+                            <span style="font-weight: bold; color: #667eea;">{{ article.viewCount }}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee;">
+                            <span><i class="fas fa-heart"></i> 点赞数</span>
+                            <span style="font-weight: bold; color: #ff6b6b;">{{ article.likeCount }}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee;">
+                            <span><i class="fas fa-star"></i> 收藏数</span>
+                            <span style="font-weight: bold; color: #ffa502;">{{ article.collectCount }}</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 10px 0;">
+                            <span><i class="fas fa-comment"></i> 评论数</span>
+                            <span style="font-weight: bold; color: #2ed573;">{{ article.commentCount }}</span>
+                        </div>
+                    </div>
+                </div>
+            </el-col>
+        </el-row>
+    </div>
+
+    <div class="footer">
+        <p>&copy; 2026 Tech Blog. All rights reserved.</p>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+<script src="https://unpkg.com/element-ui@2.15.14/lib/index.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        article: null,
+        comments: [],
+        currentUser: null,
+        newComment: '',
+        showReplyInput: null,
+        replyContent: '',
+        articleId: null,
+        isAuthor: false
+    },
+    mounted() {
+        this.articleId = window.location.pathname.split('/').pop();
+        this.loadCurrentUser();
+        this.loadArticle();
+        this.loadComments();
+    },
+    methods: {
+        loadCurrentUser() {
+            axios.get('/api/user/current')
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.currentUser = res.data.data;
+                        var loginLink = document.getElementById('loginLink');
+                        var registerLink = document.getElementById('registerLink');
+                        var profileLink = document.getElementById('profileLink');
+                        var writeLink = document.getElementById('writeLink');
+                        var logoutBtn = document.getElementById('logoutBtn');
+
+                        if (loginLink) loginLink.style.display = 'none';
+                        if (registerLink) registerLink.style.display = 'none';
+                        if (profileLink) profileLink.style.display = 'inline';
+                        if (writeLink) writeLink.style.display = 'inline';
+                        if (logoutBtn) logoutBtn.style.display = 'inline';
+
+                        this.checkAuthor();
+                    }
+                });
+        },
+        loadArticle() {
+            axios.get('/api/article/' + this.articleId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.article = res.data.data;
+                        if (!this.article.isLiked) {
+                            this.article.isLiked = false;
+                        }
+                        if (!this.article.isCollected) {
+                            this.article.isCollected = false;
+                        }
+                        this.checkAuthor();
+                    }
+                });
+        },
+        checkAuthor() {
+            if (this.currentUser && this.article) {
+                this.isAuthor = this.currentUser.id === this.article.authorId;
+            }
+        },
+        loadComments() {
+            axios.get('/api/comment/article/' + this.articleId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.comments = res.data.data;
+                    }
+                });
+        },
+        toggleLike() {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (this.article.isLiked) {
+                axios.delete('/api/article/' + this.articleId + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.article.isLiked = false;
+                            this.article.likeCount--;
+                            this.$message.success('取消点赞成功');
+                        } else {
+                            this.$message.error(res.data.message || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        this.$message.error('操作失败，请稍后重试');
+                    });
+            } else {
+                axios.post('/api/article/' + this.articleId + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.article.isLiked = true;
+                            this.article.likeCount++;
+                            this.$message.success('点赞成功');
+                        } else {
+                            this.$message.error(res.data.message || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        this.$message.error('操作失败，请稍后重试');
+                    });
+            }
+        },
+        toggleCollect() {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (this.article.isCollected) {
+                axios.delete('/api/article/' + this.articleId + '/collect')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.article.isCollected = false;
+                            this.article.collectCount--;
+                            this.$message.success('取消收藏成功');
+                        } else {
+                            this.$message.error(res.data.message || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        this.$message.error('操作失败，请稍后重试');
+                    });
+            } else {
+                axios.post('/api/article/' + this.articleId + '/collect')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            this.article.isCollected = true;
+                            this.article.collectCount++;
+                            this.$message.success('收藏成功');
+                        } else {
+                            this.$message.error(res.data.message || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        this.$message.error('操作失败，请稍后重试');
+                    });
+            }
+        },
+        submitComment() {
+            if (!this.newComment.trim()) {
+                this.$message.warning('请输入评论内容');
+                return;
+            }
+
+            const comment = {
+                content: this.newComment,
+                articleId: this.articleId,
+                parentId: 0
+            };
+
+            axios.post('/api/comment/create', comment)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('评论成功');
+                        this.newComment = '';
+                        this.loadComments();
+                        this.article.commentCount++;
+                    }
+                });
+        },
+        replyComment(comment) {
+            this.showReplyInput = this.showReplyInput === comment.id ? null : comment.id;
+            this.replyContent = '';
+        },
+        submitReply(parentId) {
+            if (!this.replyContent.trim()) {
+                this.$message.warning('请输入回复内容');
+                return;
+            }
+
+            const comment = {
+                content: this.replyContent,
+                articleId: this.articleId,
+                parentId: parentId
+            };
+
+            axios.post('/api/comment/create', comment)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('回复成功');
+                        this.replyContent = '';
+                        this.showReplyInput = null;
+                        this.loadComments();
+                    }
+                });
+        },
+        likeComment(comment) {
+            if (!this.currentUser) {
+                this.$message.warning('请先登录');
+                return;
+            }
+
+            if (comment.isLiked) {
+                axios.delete('/api/comment/' + comment.id + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            comment.isLiked = false;
+                            comment.likeCount--;
+                        }
+                    });
+            } else {
+                axios.post('/api/comment/' + comment.id + '/like')
+                    .then(res => {
+                        if (res.data.code === 200) {
+                            comment.isLiked = true;
+                            comment.likeCount++;
+                        }
+                    });
+            }
+        },
+        formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toLocaleString('zh-CN');
+        },
+        getAvatarUrl(avatar) {
+            if (avatar && avatar.trim() !== '') {
+                if (avatar.startsWith('http://') || avatar.startsWith('https://')) {
+                    return avatar;
+                }
+                return avatar;
+            }
+            return '/images/default-avatar.png';
+        },
+        editArticle() {
+            window.location.href = '/write?edit=' + this.articleId;
+        },
+        confirmDelete() {
+            this.$confirm('确定要删除这篇文章吗？删除后无法恢复！', '警告', {
+                confirmButtonText: '确定删除',
+                cancelButtonText: '取消',
+                type: 'warning'
+            }).then(() => {
+                this.deleteArticle();
+            }).catch(() => {});
+        },
+        deleteArticle() {
+            axios.delete('/api/article/' + this.articleId)
+                .then(res => {
+                    if (res.data.code === 200) {
+                        this.$message.success('文章已删除');
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 1000);
+                    } else {
+                        this.$message.error(res.data.message || '删除失败');
+                    }
+                })
+                .catch(err => {
+                    console.error('删除失败:', err);
+                    this.$message.error('删除失败，请稍后重试');
+                });
+        },
+        logout() {
+            axios.get('/api/user/logout')
+                .then(() => {
+                    window.location.href = '/';
+                });
+        }
+    }
+});
+</script>
+</body>
+</html>
